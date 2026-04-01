@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather App</title>
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Installable weather app with forecast, AQI, charts, and dark mode.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <section class="panel">
+      <div class="panel__glow panel__glow--one"></div>
+      <div class="panel__glow panel__glow--two"></div>
+
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Forecast Ready</p>
+          <h1>Weather App</h1>
+          <p class="hero__copy">Search any city to view real-time weather, atmospheric details, and a five-day outlook.</p>
+        </div>
+
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+          <span class="theme-toggle__track">
+            <span class="theme-toggle__thumb"></span>
+          </span>
+          <span class="theme-toggle__label">Dark mode</span>
+        </button>
+      </header>
+
+      <form class="search-bar" id="weatherForm">
+        <label class="sr-only" for="cityInput">Search city</label>
+        <div class="search-bar__input-wrap">
+          <input id="cityInput" name="city" type="text" placeholder="Enter city name" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestionList">
+          <div class="suggestions" id="suggestionList" hidden></div>
+        </div>
+        <button type="submit">Search</button>
+      </form>
+
+      <div class="toolbar">
+        <button class="secondary-button" id="locationButton" type="button">Use Current Location</button>
+        <button class="secondary-button" id="unitToggle" type="button" aria-pressed="false">Show °F</button>
+        <button class="secondary-button" id="favoriteButton" type="button">Add to Favorites</button>
+      </div>
+
+      <section class="recent-searches" id="recentSearches">
+        <div class="recent-searches__head">
+          <p class="recent-searches__title">Recent Searches</p>
+          <button class="recent-searches__clear" id="clearRecentButton" type="button">Clear All</button>
+        </div>
+        <div class="recent-searches__list" id="recentSearchList"></div>
+      </section>
+
+      <section class="recent-searches" id="favoriteCities">
+        <p class="recent-searches__title">Favorite Cities</p>
+        <div class="recent-searches__list" id="favoriteCityList"></div>
+      </section>
+
+      <p class="status" id="statusMessage" role="status" aria-live="polite">Enter a city to get started.</p>
+
+      <section class="weather-card" id="weatherCard" hidden>
+        <div class="weather-card__main">
+          <div>
+            <p class="weather-card__location" id="locationName"></p>
+            <p class="weather-card__date" id="currentDate"></p>
+          </div>
+
+          <div class="weather-card__temp-block">
+            <img id="weatherIcon" src="" alt="" class="weather-card__icon">
+            <div>
+              <p class="weather-card__temp" id="temperature"></p>
+              <p class="weather-card__condition" id="condition"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="weather-stats">
+          <article class="stat">
+            <p class="stat__label">Humidity</p>
+            <p class="stat__value" id="humidity"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Wind Speed</p>
+            <p class="stat__value" id="windSpeed"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Feels Like</p>
+            <p class="stat__value" id="feelsLike"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Pressure</p>
+            <p class="stat__value" id="pressure"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Sunrise</p>
+            <p class="stat__value" id="sunrise"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Sunset</p>
+            <p class="stat__value" id="sunset"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Visibility</p>
+            <p class="stat__value" id="visibility"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">UV Index</p>
+            <p class="stat__value" id="uvIndex"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">Dew Point</p>
+            <p class="stat__value" id="dewPoint"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="hourly" id="hourlySection" hidden>
+        <div class="forecast__header">
+          <p class="eyebrow">Next 24 Hours</p>
+          <h2>Hourly Forecast</h2>
+        </div>
+        <div class="hourly__strip" id="hourlyStrip"></div>
+      </section>
+
+      <section class="insights" id="insightsSection" hidden>
+        <div class="forecast__header">
+          <p class="eyebrow">Air Snapshot</p>
+          <h2>Air Quality</h2>
+        </div>
+        <div class="insights__grid">
+          <article class="stat">
+            <p class="stat__label">AQI Level</p>
+            <p class="stat__value" id="aqiLevel"></p>
+            <div class="aqi-meter">
+              <div class="aqi-meter__scale">
+                <span class="aqi-meter__segment aqi-meter__segment--good"></span>
+                <span class="aqi-meter__segment aqi-meter__segment--fair"></span>
+                <span class="aqi-meter__segment aqi-meter__segment--moderate"></span>
+                <span class="aqi-meter__segment aqi-meter__segment--poor"></span>
+                <span class="aqi-meter__segment aqi-meter__segment--very-poor"></span>
+              </div>
+              <div class="aqi-meter__marker" id="aqiMarker"></div>
+            </div>
+          </article>
+          <article class="stat">
+            <p class="stat__label">PM2.5</p>
+            <p class="stat__value" id="pm25"></p>
+          </article>
+          <article class="stat">
+            <p class="stat__label">PM10</p>
+            <p class="stat__value" id="pm10"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="insights" id="chartSection" hidden>
+        <div class="forecast__header">
+          <p class="eyebrow">Temperature Trend</p>
+          <h2>Chart</h2>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card__labels" id="chartLabels"></div>
+          <div class="chart-card__plot" id="chartPlot"></div>
+        </div>
+      </section>
+
+      <section class="insights" id="sunCycleSection" hidden>
+        <div class="forecast__header">
+          <p class="eyebrow">Sun Cycle</p>
+          <h2>Sunrise & Sunset</h2>
+        </div>
+        <div class="sun-card">
+          <div class="sun-arc">
+            <div class="sun-arc__baseline"></div>
+            <div class="sun-arc__line"></div>
+          </div>
+          <div class="sun-card__times">
+            <div>
+              <p class="stat__label">Sunrise</p>
+              <p class="stat__value" id="sunriseDisplay"></p>
+            </div>
+            <div>
+              <p class="stat__label">Sunset</p>
+              <p class="stat__value" id="sunsetDisplay"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="forecast" id="forecastSection" hidden>
+        <div class="forecast__header">
+          <p class="eyebrow">Next 5 Days</p>
+          <h2>Forecast</h2>
+        </div>
+        <div class="forecast__grid" id="forecastGrid"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
