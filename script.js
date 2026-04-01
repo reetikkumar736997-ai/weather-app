@@ -1,4 +1,4 @@
-const API_KEY = "22f6e6fe7fa0606e67970dd067cf2809";
+const API_KEY = "YOUR_OPENWEATHER_API_KEY";
 
 const URLS = {
   currentWeather: "https://api.openweathermap.org/data/2.5/weather",
