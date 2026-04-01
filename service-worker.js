@@ -1,9 +1,9 @@
-const CACHE_NAME = "weather-app-v1";
+const CACHE_NAME = "weather-app-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./script.js",
+  "./style.css?v=20260401-2",
+  "./script.js?v=20260401-2",
   "./manifest.json",
   "./favicon.svg",
   "./icon-192.svg",
@@ -44,16 +44,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-
-      return fetch(request).then((networkResponse) => {
+    fetch(request)
+      .then((networkResponse) => {
         const clonedResponse = networkResponse.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(request, clonedResponse));
         return networkResponse;
-      });
-    })
+      })
+      .catch(() => caches.match(request))
   );
 });

@@ -8,6 +8,11 @@ const URLS = {
   icon: "https://openweathermap.org/img/wn/"
 };
 
+const API_KEY_PLACEHOLDERS = new Set([
+  "YOUR_API_KEY_HERE",
+  "YOUR_OPENWEATHER_API_KEY"
+]);
+
 const STORAGE_KEYS = {
   theme: "weather-app-theme",
   unit: "weather-app-unit",
@@ -115,6 +120,10 @@ function updateUnitToggle() {
 
 function buildWeatherIcon(iconCode) {
   return `${URLS.icon}${iconCode}@2x.png`;
+}
+
+function isApiKeyConfigured() {
+  return API_KEY && !API_KEY_PLACEHOLDERS.has(API_KEY);
 }
 
 function formatReadableDate(unixTime, timezoneOffsetInSeconds) {
@@ -315,6 +324,9 @@ function renderSuggestions(suggestions, onSelect) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = city;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+    });
     button.addEventListener("click", () => onSelect(city));
     button.addEventListener("mouseenter", () => {
       state.activeSuggestionIndex = index;
@@ -423,6 +435,14 @@ async function fetchJson(url, queryParams) {
   return data;
 }
 
+async function fetchOptionalJson(url, queryParams) {
+  try {
+    return await fetchJson(url, queryParams);
+  } catch {
+    return null;
+  }
+}
+
 async function fetchOptionalOneCall(lat, lon) {
   const params = new URLSearchParams({
     lat: String(lat),
@@ -442,13 +462,11 @@ async function fetchOptionalOneCall(lat, lon) {
 }
 
 async function fetchWeatherBundleByCity(city) {
-  const [currentWeather, forecastData] = await Promise.all([
-    fetchJson(URLS.currentWeather, { q: city }),
-    fetchJson(URLS.forecast, { q: city })
-  ]);
+  const currentWeather = await fetchJson(URLS.currentWeather, { q: city });
 
-  const [airData, extendedData] = await Promise.all([
-    fetchJson(URLS.airQuality, { lat: currentWeather.coord.lat, lon: currentWeather.coord.lon }),
+  const [forecastData, airData, extendedData] = await Promise.all([
+    fetchOptionalJson(URLS.forecast, { q: city }),
+    fetchOptionalJson(URLS.airQuality, { lat: currentWeather.coord.lat, lon: currentWeather.coord.lon }),
     fetchOptionalOneCall(currentWeather.coord.lat, currentWeather.coord.lon)
   ]);
 
@@ -456,13 +474,11 @@ async function fetchWeatherBundleByCity(city) {
 }
 
 async function fetchWeatherBundleByCoords(latitude, longitude) {
-  const [currentWeather, forecastData] = await Promise.all([
-    fetchJson(URLS.currentWeather, { lat: latitude, lon: longitude }),
-    fetchJson(URLS.forecast, { lat: latitude, lon: longitude })
-  ]);
+  const currentWeather = await fetchJson(URLS.currentWeather, { lat: latitude, lon: longitude });
 
-  const [airData, extendedData] = await Promise.all([
-    fetchJson(URLS.airQuality, { lat: currentWeather.coord.lat, lon: currentWeather.coord.lon }),
+  const [forecastData, airData, extendedData] = await Promise.all([
+    fetchOptionalJson(URLS.forecast, { lat: latitude, lon: longitude }),
+    fetchOptionalJson(URLS.airQuality, { lat: currentWeather.coord.lat, lon: currentWeather.coord.lon }),
     fetchOptionalOneCall(currentWeather.coord.lat, currentWeather.coord.lon)
   ]);
 
@@ -545,6 +561,12 @@ function selectForecastDays(forecastData) {
 }
 
 function renderForecast(forecastData) {
+  if (!forecastData?.list?.length) {
+    dom.forecastGrid.innerHTML = "";
+    dom.forecastSection.hidden = true;
+    return;
+  }
+
   const selectedDays = selectForecastDays(forecastData);
   dom.forecastGrid.innerHTML = "";
 
@@ -574,6 +596,12 @@ function renderForecast(forecastData) {
 }
 
 function renderHourlyForecast(forecastData) {
+  if (!forecastData?.list?.length) {
+    dom.hourlyStrip.innerHTML = "";
+    dom.hourlySection.hidden = true;
+    return;
+  }
+
   const nextHours = forecastData.list.slice(0, LIMITS.hourlyEntries);
   dom.hourlyStrip.innerHTML = "";
 
@@ -607,6 +635,11 @@ function renderHourlyForecast(forecastData) {
 }
 
 function renderAirQuality(airData) {
+  if (!airData?.list?.length) {
+    dom.insightsSection.hidden = true;
+    return;
+  }
+
   const firstEntry = airData.list?.[0];
   if (!firstEntry) {
     dom.insightsSection.hidden = true;
@@ -621,6 +654,13 @@ function renderAirQuality(airData) {
 }
 
 function renderTemperatureChart(forecastData) {
+  if (!forecastData?.list?.length) {
+    dom.chartLabels.innerHTML = "";
+    dom.chartPlot.innerHTML = "";
+    dom.chartSection.hidden = true;
+    return;
+  }
+
   const entries = forecastData.list.slice(0, LIMITS.hourlyEntries);
   dom.chartLabels.innerHTML = "";
   dom.chartPlot.innerHTML = "";
@@ -693,6 +733,25 @@ function selectSuggestedCity(city) {
   handleCitySearch(city);
 }
 
+function getSuccessMessage(bundle) {
+  const cityName = bundle.currentWeather.name;
+  const missingParts = [];
+
+  if (!bundle.forecastData?.list?.length) {
+    missingParts.push("forecast");
+  }
+
+  if (!bundle.airData?.list?.length) {
+    missingParts.push("air quality");
+  }
+
+  if (missingParts.length === 0) {
+    return `Weather updated for ${cityName}.`;
+  }
+
+  return `Current weather updated for ${cityName}. ${missingParts.join(" and ")} data is temporarily unavailable.`;
+}
+
 function syncRecentSearches() {
   renderRecentSearches(getRecentSearches(), {
     onSelect: selectSuggestedCity,
@@ -730,7 +789,7 @@ function renderQuerySuggestions(query) {
 }
 
 async function handleCitySearch(city) {
-  if (API_KEY === "YOUR_API_KEY_HERE") {
+  if (!isApiKeyConfigured()) {
     clearWeatherView();
     setStatus("Add your OpenWeather API key before searching.", "error");
     return;
@@ -745,7 +804,7 @@ async function handleCitySearch(city) {
     renderWeatherResults(bundle);
     saveRecentSearch(bundle.currentWeather.name);
     syncRecentSearches();
-    setStatus(`Weather updated for ${bundle.currentWeather.name}.`);
+    setStatus(getSuccessMessage(bundle));
   } catch (error) {
     clearWeatherView();
     setStatus(getErrorMessage(error.message), "error");
@@ -753,7 +812,7 @@ async function handleCitySearch(city) {
 }
 
 async function handleLocationSearch(latitude, longitude) {
-  if (API_KEY === "YOUR_API_KEY_HERE") {
+  if (!isApiKeyConfigured()) {
     clearWeatherView();
     setStatus("Add your OpenWeather API key before searching.", "error");
     return;
@@ -769,7 +828,7 @@ async function handleLocationSearch(latitude, longitude) {
     saveRecentSearch(bundle.currentWeather.name);
     syncRecentSearches();
     dom.cityInput.value = bundle.currentWeather.name;
-    setStatus(`Weather updated for your current location: ${bundle.currentWeather.name}.`);
+    setStatus(getSuccessMessage(bundle));
   } catch (error) {
     clearWeatherView();
     setStatus(getErrorMessage(error.message), "error");
@@ -827,6 +886,10 @@ dom.cityInput.addEventListener("input", () => {
   renderQuerySuggestions(dom.cityInput.value);
 });
 
+dom.cityInput.addEventListener("focus", () => {
+  renderQuerySuggestions(dom.cityInput.value);
+});
+
 dom.cityInput.addEventListener("keydown", (event) => {
   if (dom.suggestionList.hidden || state.activeSuggestions.length === 0) return;
 
@@ -856,7 +919,7 @@ dom.cityInput.addEventListener("keydown", (event) => {
 });
 
 dom.cityInput.addEventListener("blur", () => {
-  window.setTimeout(hideSuggestions, 120);
+  window.setTimeout(hideSuggestions, 180);
 });
 
 dom.locationButton.addEventListener("click", () => {
@@ -889,7 +952,7 @@ syncFavorites();
 
 if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=20260401-2").catch(() => {
       // Keep the app usable even if service worker registration fails.
     });
   });
